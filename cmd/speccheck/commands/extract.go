@@ -41,7 +41,7 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	ctx := context.Background()
 
 	// Получаем путь из аргументов или флага
-	path := "."
+	var path string
 	if len(args) > 0 {
 		path = args[0]
 	} else {
@@ -70,7 +70,7 @@ func runExtract(cmd *cobra.Command, args []string) error {
 	}
 
 	// Выводим результат
-	verbose := getVerbose()
+	verbose, _ := cmd.Flags().GetBool("verbose")
 	if verbose {
 		fmt.Printf("Найдено роутов: %d\n", len(routes))
 		for _, route := range routes {

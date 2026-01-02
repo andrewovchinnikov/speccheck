@@ -1,10 +1,6 @@
 package commands
 
 import (
-	"context"
-	"fmt"
-	"os"
-
 	"github.com/spf13/cobra"
 )
 
@@ -26,20 +22,4 @@ func init() {
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "подробный вывод")
 	rootCmd.AddCommand(extractCmd)
 	rootCmd.AddCommand(verifyCmd)
-}
-
-// getVerbose возвращает значение флага verbose
-func getVerbose() bool {
-	verbose, _ := rootCmd.Flags().GetBool("verbose")
-	return verbose
-}
-
-// printError выводит ошибку в stderr
-func printError(err error) {
-	fmt.Fprintf(os.Stderr, "Ошибка: %v\n", err)
-}
-
-// getContext возвращает контекст для выполнения команд
-func getContext() context.Context {
-	return context.Background()
 }

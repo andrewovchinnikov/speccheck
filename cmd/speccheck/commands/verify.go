@@ -13,7 +13,9 @@ import (
 
 // Ошибки команды verify
 var (
-	ErrVerifyFailed = errors.New("не удалось выполнить проверку")
+	ErrVerifyFailed    = errors.New("не удалось выполнить проверку")
+	ErrSpecPathNotSet  = errors.New("не указан путь к OpenAPI спецификации")
+	ErrTargetURLNotSet = errors.New("не указан URL целевого API")
 )
 
 // Константы
@@ -38,8 +40,14 @@ func init() {
 	verifyCmd.Flags().StringP("routes", "r", defaultRoutesFile, "путь к файлу routes.json")
 	verifyCmd.Flags().StringP("target", "t", "", "URL запущенного API (обязательно)")
 	verifyCmd.Flags().StringArrayP("header", "H", []string{}, "HTTP заголовок (можно указать несколько раз)")
-	verifyCmd.MarkFlagRequired("spec")
-	verifyCmd.MarkFlagRequired("target")
+	if err := verifyCmd.MarkFlagRequired("spec"); err != nil {
+		// Игнорируем ошибку, так как это инициализация и флаг точно существует
+		_ = err
+	}
+	if err := verifyCmd.MarkFlagRequired("target"); err != nil {
+		// Игнорируем ошибку, так как это инициализация и флаг точно существует
+		_ = err
+	}
 }
 
 // runVerify выполняет команду verify
@@ -49,7 +57,7 @@ func runVerify(cmd *cobra.Command, args []string) error {
 	// Получаем параметры
 	specPath, err := cmd.Flags().GetString("spec")
 	if err != nil {
-		return errors.New("не указан путь к OpenAPI спецификации")
+		return errors.Join(ErrSpecPathNotSet, err)
 	}
 
 	routesPath, err := cmd.Flags().GetString("routes")
@@ -59,7 +67,7 @@ func runVerify(cmd *cobra.Command, args []string) error {
 
 	targetURL, err := cmd.Flags().GetString("target")
 	if err != nil {
-		return errors.New("не указан URL целевого API")
+		return errors.Join(ErrTargetURLNotSet, err)
 	}
 
 	// Парсим заголовки
@@ -77,10 +85,10 @@ func runVerify(cmd *cobra.Command, args []string) error {
 	}
 
 	// Выполняем проверку
-	result := v.Verify()
+	result := v.Verify(ctx)
 
 	// Выводим результаты
-	printVerificationResults(result, getVerbose())
+	printVerificationResults(result)
 
 	return nil
 }
@@ -102,7 +110,7 @@ func parseHeaders(headerStrings []string) map[string]string {
 }
 
 // printVerificationResults выводит результаты проверки
-func printVerificationResults(result *models.ComparisonResult, verbose bool) {
+func printVerificationResults(result *models.ComparisonResult) {
 	if result == nil {
 		fmt.Println("Результаты проверки недоступны")
 		return
@@ -140,8 +148,18 @@ func printVerificationResults(result *models.ComparisonResult, verbose bool) {
 
 	if len(result.Mismatches) > 0 {
 		fmt.Printf("\n✗ Роуты с несоответствиями (%d):\n", len(result.Mismatches))
-		for _, route := range result.Mismatches {
-			fmt.Printf("  %s %s\n", route.Method, route.Path)
+		for _, mismatch := range result.Mismatches {
+			fmt.Printf("  %s %s\n", mismatch.Route.Method, mismatch.Route.Path)
+			fmt.Printf("    └─ %s\n", mismatch.Reason)
+			if len(mismatch.ValidationErrs) > 0 {
+				fmt.Printf("    └─ Ошибки валидации формата ответа:\n")
+				for _, err := range mismatch.ValidationErrs {
+					fmt.Printf("      • %s\n", err)
+				}
+			}
+			if mismatch.Route.File != "" {
+				fmt.Printf("    └─ Файл: %s:%d\n", mismatch.Route.File, mismatch.Route.Line)
+			}
 		}
 	}
 
